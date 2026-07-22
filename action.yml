@@ -1,0 +1,33 @@
+name: "Protet Runtime Monitor"
+description: "Watch a CI job's execve syscalls system-wide and get a malicious/benign verdict from the Protet cloud. Wrap nothing."
+branding:
+  icon: shield
+  color: purple
+inputs:
+  token:
+    description: "Protet token from your dashboard (store as a repo secret, e.g. PROTET_TOKEN). One token: the streamer sends events with it AND reads the verdict back — it's refreshed for you."
+    required: true
+  environment:
+    description: "The Protet cloud to send to. Defaults to prod; for on-prem / self-hosted, set gateway-url + app-url instead."
+    required: false
+    default: "prod"
+  gateway-url:
+    description: "Override the ingest ingress URL — set this (with app-url) for on-prem / self-hosted / air-gapped deployments."
+    required: false
+    default: ""
+  app-url:
+    description: "Override the control-plane URL for the verdict feed — set for on-prem / self-hosted deployments."
+    required: false
+    default: ""
+  fail-on-malicious:
+    description: "Fail the job if a malicious window is detected."
+    required: false
+    default: "false"
+  github-token:
+    description: "Used to post the verdict as a PR comment. Defaults to the run's built-in GITHUB_TOKEN — no need to set it (just add permissions: pull-requests: write to the job)."
+    required: false
+    default: ${{ github.token }}
+runs:
+  using: "node24"
+  main: "main.js"
+  post: "post.js"
