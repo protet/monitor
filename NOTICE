@@ -1,0 +1,5 @@
+Protet Runtime Monitor
+Copyright 2026 Protet
+
+This product downloads Tetragon (https://github.com/cilium/tetragon), licensed under the
+Apache License 2.0, at run time. Tetragon is not included in this repository.

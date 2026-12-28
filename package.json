@@ -1,0 +1,13 @@
+{
+  "name": "protet-runtime-monitor",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "CI/CD pipeline security for GitHub Actions: a Protet verdict for each build in the job summary.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "lint": "scripts/lint-code.sh"
+  }
+}

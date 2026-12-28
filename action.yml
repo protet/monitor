@@ -1,33 +1,33 @@
 name: "Protet Runtime Monitor"
-description: "Watch a CI job's execve syscalls system-wide and get a malicious/benign verdict from the Protet cloud. Wrap nothing."
+description: "CI/CD pipeline security: a Protet verdict for each build (malicious, benign, unverified or unsupported) in the job summary, with the flagged commands."
 branding:
   icon: shield
   color: purple
 inputs:
   token:
-    description: "Protet token from your dashboard (store as a repo secret, e.g. PROTET_TOKEN). One token: the streamer sends events with it AND reads the verdict back — it's refreshed for you."
+    description: "Protet token from your dashboard, stored as a repository secret such as PROTET_TOKEN. The same token sends the events and reads the verdict back; it is refreshed for you."
     required: true
-  environment:
-    description: "The Protet cloud to send to. Defaults to prod; for on-prem / self-hosted, set gateway-url + app-url instead."
-    required: false
-    default: "prod"
   gateway-url:
-    description: "Override the ingest ingress URL — set this (with app-url) for on-prem / self-hosted / air-gapped deployments."
+    description: "Ingest and verdict endpoint of a self-hosted Protet. When only this is set, app-url defaults to its origin, so the token is never sent to protet.io."
     required: false
     default: ""
   app-url:
-    description: "Override the control-plane URL for the verdict feed — set for on-prem / self-hosted deployments."
+    description: "Control-plane endpoint of a self-hosted Protet, used only to refresh access tokens. Defaults to the origin of gateway-url when that is set, else https://protet.io."
     required: false
     default: ""
   fail-on-malicious:
-    description: "Fail the job if a malicious window is detected."
+    description: "Fail the job when the verdict is malicious."
+    required: false
+    default: "false"
+  comment:
+    description: "Post the verdict as a pull request comment, updated in place by later runs. Needs permissions pull-requests: write. Skipped, with a note in the job summary, for pull requests from forks."
     required: false
     default: "false"
   github-token:
-    description: "Used to post the verdict as a PR comment. Defaults to the run's built-in GITHUB_TOKEN — no need to set it (just add permissions: pull-requests: write to the job)."
+    description: "Token used for the pull request comment. Defaults to the run's GITHUB_TOKEN."
     required: false
     default: ${{ github.token }}
 runs:
-  using: "node24"
-  main: "main.js"
-  post: "post.js"
+  using: "node20"
+  main: "src/main.js"
+  post: "src/post.js"

@@ -1,84 +1,128 @@
-# Protet Runtime Monitor — GitHub Action
+# Protet Monitor
 
-Runtime security for CI/CD build sessions. Add **three lines** to any job; Protet
-watches every process the job launches, ships the execve stream to the cloud, and
-returns a **malicious / benign** verdict for that build.
+CI/CD pipeline security for GitHub Actions. Add one step to a job, and Protet reports a verdict for
+that build in the job summary: **malicious**, **benign**, **unverified** or **unsupported**. For a
+malicious verdict, the summary also lists the flagged commands: where the suspicious activity
+started and what it ran. Your build steps run unchanged.
+
+> **Preview.** Built and tested on GitHub-hosted Ubuntu runners with npm builds.
+
+## Usage
+
+Add the step before your build steps:
 
 ```yaml
-- uses: protet/monitor@v1
-  with:
-    token: ${{ secrets.PROTET_TOKEN }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: protet/monitor@v2
+        with:
+          token: ${{ secrets.PROTET_TOKEN }}
+      - run: npm ci
+      - run: npm test
 ```
 
-That's it. Your existing build steps run **completely unchanged** — nothing to wrap.
+Create the token in your Protet dashboard and store it as the repository secret `PROTET_TOKEN`.
 
-## How it works
-
-- The `uses:` step turns on **system-wide execve capture** (`auditd`) and starts a
-  **background streamer**. It returns immediately; your build steps run as normal.
-- As the build runs, the streamer ships each execve **live** to the cloud ingress
-  (`/v1/ingest`) as a Protet `exec` event (`cmd = "<binary> <args>"` — the same wire
-  format the on-cluster Tetragon collector emits). Nothing is batched to the end and
-  **nothing is truncated**: if the gateway is briefly unreachable, events spill to disk
-  and are retried; anything still undelivered by the end is reported, never silently
-  dropped. (The token you configure is a long-lived *refresh* token; the streamer trades
-  it for short-lived access tokens and refreshes them automatically — nothing you manage.)
-- The cloud scores the stream (windowing → StarEncoder → classifier → explainability) and
-  emits OCSF Detection Findings. The post step closes the session, reads the verdict back
-  over the **same token** (a durable, session-filtered findings stream), and reports it —
-  including the exact **flagged command chain**.
-
-No source, artifacts, or build output leave the runner — only the sequence of commands.
-
-**Runner requirements:** Linux, `sudo`, and `auditd` (auto-installed) — works out of the
-box on GitHub-hosted `ubuntu-*` runners. macOS/Windows and locked-down self-hosted runners
-without `auditd` are not yet supported (the step degrades to a warning, never a build
-failure). A distro-agnostic eBPF capture (no install) is on the roadmap — a
-[spike](docs/ebpf-spike-results.md) has confirmed eBPF `execve` capture loads and works on
-GitHub-hosted runners, so it slots in behind the same pluggable capture interface.
-
-**One token, both directions.** The same `token` authenticates sending events *and* reading
-the verdict back — nothing else to configure. The findings feed is durable (short retention +
-resume), so the verdict is never missed, and many subscribers can read it at once (this run,
-your dashboard, a SIEM).
+The verdict is written at the end of the job, by the Action's post step. That step can take a few
+minutes, because the time Protet needs to score a build varies.
 
 ## Inputs
 
-| input | required | default | |
+| Input | Required | Default | Description |
 |---|---|---|---|
-| `token` | yes | | Protet token (repo secret) — **one token**: sends events and reads the verdict back |
-| `environment` | no | `prod` | Protet cloud target (prod); set `gateway-url` + `app-url` for on-prem |
-| `gateway-url` / `app-url` | no | | Override for **on-prem / self-hosted / air-gapped** deployments |
-| `github-token` | no | auto | PR comment — defaults to the run's built-in `GITHUB_TOKEN`, nothing to pass (just add `permissions: pull-requests: write`) |
-| `fail-on-malicious` | no | `false` | Fail the job when a malicious window is detected |
+| `token` | yes | | Protet token. The same token sends events and reads the verdict back. |
+| `fail-on-malicious` | no | `false` | Fail the job when the verdict is malicious. |
+| `comment` | no | `false` | Post the verdict as a pull request comment, updated in place by later runs. Needs `pull-requests: write`. Skipped, with a note in the job summary, for pull requests from forks. |
+| `github-token` | no | `github.token` | Used to post the pull request comment. |
+| `gateway-url` | no | | Ingest and verdict endpoint of a self-hosted Protet. |
+| `app-url` | no | origin of `gateway-url` | Control-plane endpoint, used only to refresh access tokens. When only `gateway-url` is set, this defaults to its origin, so the token is never sent to protet.io. |
 
-### Targets
+The Action declares no step outputs.
 
-```yaml
-environment: prod                 # Protet cloud (prod)
-# — or — self-hosted / on-prem:
-gateway-url: https://protet.internal.acme.com
-app-url:     https://protet-app.internal.acme.com
+## Where the verdict appears
+
+- The job summary: the verdict, how many events were delivered and, for a malicious verdict, the
+  flagged commands. Values that look like secrets are redacted.
+- The log of the post step.
+- A pull request comment, when `comment: true`.
+- The job status, when `fail-on-malicious: true` and the verdict is malicious.
+
+| Verdict | Meaning |
+|---|---|
+| malicious | Suspicious activity was detected in the build. |
+| benign | The build was checked and nothing suspicious was found. |
+| unverified | No verdict could be confirmed. This is never a clean result. |
+| unsupported | The runner cannot be monitored, so the build was not checked. |
+
+By default the job passes whatever the verdict. An error in the Action itself always reads
+unverified, never benign.
+
+## Runner requirements
+
+- Linux x86_64 with passwordless `sudo` and a kernel with BTF. GitHub-hosted `ubuntu-22.04`,
+  `ubuntu-24.04` and `ubuntu-latest` runners qualify.
+- Network access to GitHub releases (a one-time download of about 80 MB) and to the Protet endpoint.
+
+On any other runner the verdict is **unsupported**, a warning says why, and your build is not
+affected.
+
+## How it works
+
+1. The Action installs [Tetragon](https://github.com/cilium/tetragon) 1.7.0, checksum verified, and
+   starts it with the policy in [`policy/`](policy/).
+2. A background process sends the events of your build to Protet while it runs. Events that cannot be
+   delivered right away are retried; anything still undelivered at the end is reported, never dropped
+   silently.
+3. The post step ends the session, stops Tetragon, waits for the verdict and writes it to the job
+   summary.
+
+## What is collected
+
+The policy records process start and exit, outgoing TCP connections and DNS lookups, and nothing else.
+
+| Collected | Details |
+|---|---|
+| Process start and exit | Executable, full command line, working directory, process and user ids, credentials and namespace identifiers, start and exit times, parent process. |
+| Network connections | Destination address and port of each outgoing TCP connection. |
+| DNS lookups | The DNS query messages your build sends, which contain the names looked up. |
+
+File access, file contents, environment variables, memory, kernel and TLS events are not collected.
+
+Only your build is observed: the processes started under the runner's job process, without the job
+process itself, the Action (including its post step) and Tetragon. Everything else on the machine is
+dropped on the runner. Command lines are sent as they are, so pass secrets through environment
+variables rather than arguments.
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| Verdict unsupported, "this runner OS is not supported" or "architecture" | Use a Linux x86_64 runner. |
+| Verdict unsupported, "passwordless sudo", "downloading Tetragon" or "did not become ready" | The runner has no passwordless `sudo`, cannot reach GitHub releases, or lacks BTF kernel support. |
+| Verdict unverified, "no Protet token was provided" | The `token` input is empty. Check that the secret exists and is available to the workflow; secrets are not passed to pull requests from forks. |
+| Verdict unverified, "no process events were captured" | Nothing was observed in the build. Make sure the Action step runs before the build steps. |
+| Verdict unverified, "event(s) could not be delivered" | The Protet endpoint was unreachable or refused the events. Check network egress and the token. |
+| Verdict unverified, "no supported activity was observed" | The build did nothing the service can check. |
+| Verdict unverified, "could not be reached" or "before the timeout" | The verdict did not arrive in time. Re-run the job. |
+| Self-hosted Protet | Set `gateway-url`; set `app-url` too if the control plane is not on the gateway's origin. |
+
+## Development
+
+```sh
+npm test
+npm run lint
 ```
 
-## Reporting
+The Action has no dependencies and runs straight from `src/`, so there is nothing to build or bundle.
 
-**Every run** writes a **job summary** — verdict, delivery, and on a malicious verdict the
-alert description and the exact **flagged command chain** (the top command always; the full
-beam-searched chain on entitled plans).
+## License
 
-A **PR comment is posted only when the verdict is malicious** — clean runs leave the PR quiet.
-If an earlier run already commented and the build is since fixed, that comment is updated in
-place to the clean verdict rather than left as a stale 🔴 (it's never re-created once resolved).
-No token to pass — just add `permissions: pull-requests: write` to the job. Set
-`fail-on-malicious: "true"` to gate the merge.
+Copyright 2026 Protet. Licensed under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE).
 
-## The `compromised-build` demo
-
-The demo runs two jobs. The second injects a supply-chain postinstall chain (curl|bash
-dropper, miner fetch, `/dev/tcp` reverse shell, base64 exec). Every network op targets
-`127.0.0.1:1` (refused) and each line is `|| true`, so **nothing actually executes** — but
-auditd still captures the command strings, which is what Protet scores. Detection keys on
-intent in the command stream, not on the payload succeeding.
-
-<!-- PR demo: Protet posts the verdict as a comment on this PR -->
+The Tetragon policy in `policy/` was written by Protet and is covered by the same license. Tetragon
+itself is not included in this repository: it is downloaded at run time under its own Apache License 2.0.

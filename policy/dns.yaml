@@ -1,0 +1,25 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: dns
+spec:
+  kprobes:
+  - call: udp_sendmsg
+    syscall: false
+    args:
+    - index: 0
+      type: sock
+    selectors:
+    - matchArgs:
+      - index: 0
+        operator: DPort
+        values:
+        - '53'
+  - call: sys_sendto
+    syscall: true
+    args:
+    - index: 1
+      type: char_buf
+      sizeArgIndex: 3
+    - index: 4
+      type: sockaddr
