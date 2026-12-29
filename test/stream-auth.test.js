@@ -69,7 +69,7 @@ test("an unreachable or failing stream is reported as an error, not silence", as
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const url = `http://127.0.0.1:${server.address().port}`;
   try {
-    const w = watchFeed({ gatewayUrl: url, session: "s1", tokens: { authorization: async () => "Bearer x", forceRefresh: async () => {} } });
+    const w = watchFeed({ gatewayUrl: url, session: "s1", tokens: { authorization: async () => "Bearer x", forceRefresh: async () => {} }, backoff: { baseMs: 5, maxMs: 10, maxAttempts: 2 }, log: () => {} });
     await waitFor(() => w.error());
     w.close();
     assert.match(w.error(), /HTTP 500/);

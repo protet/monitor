@@ -69,7 +69,7 @@ test("the rendered block is fenced, escaped, redacted and shows no classificatio
   }
   assert.ok(!md.includes("ghp_0123") && !md.includes("abcdefghijklmnopqrstu"));
   assert.doesNotMatch(md, /@octocat/);
-  assert.doesNotMatch(md, /7\.22|6\.048|score|threshold|window|model/i);
+  assert.doesNotMatch(md, /9\.99|1\.00|score|threshold|window|model/i);
 });
 
 test("unavailable or missing explanations say so without lines", () => {

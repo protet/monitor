@@ -131,7 +131,7 @@ variables rather than arguments.
 | Verdict unverified, "no process events were captured" | Nothing was observed in the build. Make sure the Action step runs before the build steps. |
 | Verdict unverified, "event(s) could not be delivered" | The Protet endpoint was unreachable or refused the events. Check network egress and the token. |
 | Verdict unverified, "no supported activity was observed" | The build did nothing the service can check. |
-| Verdict unverified, "could not be reached" or "before the timeout" | The verdict did not arrive in time. Re-run the job. |
+| Verdict unverified, "could not be reached" or "before the timeout" | The verdict did not arrive in time, or the connection to the verdict feed stayed down for roughly a minute. A connection that drops earlier is reopened automatically, with growing pauses between tries, and resumes where it stopped; each reconnect is written to the job log. Re-run the job. |
 | Self-hosted Protet | Set `gateway-url`; set `app-url` too if the control plane is not on the gateway's origin. |
 
 ## Development

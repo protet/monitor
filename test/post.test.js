@@ -124,7 +124,7 @@ test("benign: summary and delivery", async () => {
 
 test("malicious: the summary shows the flagged commands, escaped and redacted, and no scores", async () => {
   const gw = await startFakeGateway({
-    finding: (s) => [podFinding(s, "malicious", [{ name: "window_score", value: "7.2209" }]), explanationFinding(s)],
+    finding: (s) => [podFinding(s, "malicious", [{ name: "window_score", value: "9.99" }]), explanationFinding(s)],
   });
   try {
     await fetchEnd(gw, "s-1");
@@ -137,7 +137,7 @@ test("malicious: the summary shows the flagged commands, escaped and redacted, a
     assert.match(p.summary, /connect sink\.example/);
     assert.ok(!p.summary.includes("ghp_0123") && !p.summary.includes("abcdefghijklmnopqrstu"));
     assert.ok(!p.summary.includes("::") && !/@octocat/.test(p.summary));
-    assert.doesNotMatch(p.summary + p.out, /7\.22|6\.048|score|threshold|window/i);
+    assert.doesNotMatch(p.summary + p.out, /9\.99|1\.00|score|threshold|window/i);
   } finally { gw.close(); }
 });
 

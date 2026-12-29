@@ -10,10 +10,10 @@ function explanationFinding(session, { status = "available", evidences } = {}) {
       { name: "finding_kind", value: "explanation" },
       { name: "pod_uid", value: session },
       { name: "explanation_status", value: status },
-      { name: "window_score", value: "7.2209" },
-      { name: "threshold", value: "6.048" },
+      { name: "window_score", value: "9.99" },
+      { name: "threshold", value: "1.00" },
     ],
-    unmapped: { explanation_status: "origin", chain_complete: true, score: 7.2209 },
+    unmapped: { explanation_status: "origin", chain_complete: true, score: 9.99 },
     evidences: evidences || [
       proc("w", "bash -e /home/runner/work/_temp/a.sh", "context", 0),
       proc("o", "node scripts/postinstall.js", "origin", 1),

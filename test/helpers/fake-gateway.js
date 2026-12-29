@@ -32,14 +32,23 @@ async function startFakeGateway({ finding = null, eventsFile = null, requireToke
   const requests = [];
   const rejections = [];
   const streams = new Map();
-  const ended = new Set();
+  const retained = new Map();
+  const streamRequests = [];
+  let nextId = 1;
 
+  const emit = (session, one) => {
+    const entry = { id: `${1000 + nextId++}-0`, json: JSON.stringify(one) };
+    retained.set(session, [...(retained.get(session) || []), entry]);
+    for (const res of streams.get(session) || []) res.write(`id: ${entry.id}\ndata: ${entry.json}\n\n`);
+  };
   const publish = (session) => {
     const f = finding && finding(session, events.filter((e) => e.pod_uid === session));
     if (!f) return;
-    for (const one of [].concat(f)) {
-      for (const res of streams.get(session) || []) res.write(`data: ${JSON.stringify(one)}\n\n`);
-    }
+    for (const one of [].concat(f)) emit(session, one);
+  };
+  const dropStreams = (session) => {
+    for (const res of streams.get(session) || []) res.destroy();
+    streams.set(session, []);
   };
 
   const server = http.createServer((req, res) => {
@@ -63,7 +72,7 @@ async function startFakeGateway({ finding = null, eventsFile = null, requireToke
         for (const e of batch) {
           events.push(e);
           if (eventsFile) fs.appendFileSync(eventsFile, JSON.stringify(e) + "\n");
-          if (e.event_type === "control:end") { ended.add(e.pod_uid); publish(e.pod_uid); }
+          if (e.event_type === "control:end") publish(e.pod_uid);
         }
         res.end(JSON.stringify({ accepted: batch.length }));
       });
@@ -73,8 +82,12 @@ async function startFakeGateway({ finding = null, eventsFile = null, requireToke
       if (req.headers.authorization !== `Bearer ${requireToken}`) { res.statusCode = 401; return res.end(); }
       res.setHeader("content-type", "text/event-stream");
       res.write(": open\n\n");
+      const resumeAfter = req.headers["last-event-id"];
+      streamRequests.push({ session, resumeAfter });
+      const all = retained.get(session) || [];
+      const from = resumeAfter ? all.findIndex((x) => x.id === resumeAfter) + 1 : 0;
+      for (const x of all.slice(from)) res.write(`id: ${x.id}\ndata: ${x.json}\n\n`);
       streams.set(session, [...(streams.get(session) || []), res]);
-      if (ended.has(session)) publish(session);
       return;
     }
     res.statusCode = 404;
@@ -82,7 +95,7 @@ async function startFakeGateway({ finding = null, eventsFile = null, requireToke
   });
   await new Promise((r) => server.listen(port, "127.0.0.1", r));
   const url = `http://127.0.0.1:${server.address().port}`;
-  return { url, events, requests, rejections, close: () => { for (const rs of streams.values()) rs.forEach((r) => r.destroy()); server.close(); }, port: server.address().port };
+  return { url, events, requests, rejections, emit, dropStreams, streamRequests, close: () => { for (const rs of streams.values()) rs.forEach((r) => r.destroy()); server.close(); }, port: server.address().port };
 }
 
 const podFinding = (session, verdict, extra = []) => ({
