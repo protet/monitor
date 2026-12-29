@@ -7,6 +7,27 @@ started and what it ran. Your build steps run unchanged.
 
 > **Preview.** Built and tested on GitHub-hosted Ubuntu runners with npm builds.
 
+## The Action and the full product
+
+The Action watches one job on a GitHub-hosted runner. It is a way to see how Protet works: the verdict
+and the flagged commands show up in the job summary.
+
+Protet itself watches the jobs on your self-hosted GitLab runners, in your own cluster and designed for
+air-gapped use, with no `.gitlab-ci.yml` changes. A sensor on each node records what the jobs execute,
+and the verdict and the explanation of a flagged job go to your SIEM as OCSF findings.
+
+- [Protet for GitLab CI](https://protet.io/gitlab?utm_source=github-action&utm_medium=readme)
+- [Self-hosted and air-gapped](https://protet.io/self-hosted?utm_source=github-action&utm_medium=readme)
+- [Pricing](https://protet.io/pricing?utm_source=github-action&utm_medium=readme): the free hosted plan has 100 build sessions a month, no card required.
+- [Protet Intel](https://protet.io/intel?utm_source=github-action&utm_medium=readme): the npm packages Protet confirmed as malicious, with their evidence.
+
+Notes for the Action:
+
+- Add the step to each job you want checked, as the first step after checkout. Commands that run
+  before it are not observed.
+- Pull requests from forks get no repository secrets, so they report unverified. Their code is checked
+  when it runs in a build after merge.
+
 ## Usage
 
 Add the step before your build steps:
@@ -26,10 +47,10 @@ jobs:
       - run: npm test
 ```
 
-Create the token in your Protet dashboard and store it as the repository secret `PROTET_TOKEN`.
+Create a free account at [protet.io/signup](https://protet.io/signup?utm_source=github-action&utm_medium=readme), create a token in the dashboard and store
+it as the repository secret `PROTET_TOKEN`.
 
-The verdict is written at the end of the job, by the Action's post step. That step can take a few
-minutes, because the time Protet needs to score a build varies.
+The verdict is written at the end of the job, by the Action's post step. The step waits for the verdict for up to 5 minutes.
 
 ## Inputs
 

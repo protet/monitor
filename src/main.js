@@ -5,6 +5,7 @@ const tetragon = require("./tetragon");
 const { sessionId } = require("./session");
 const { SubtreeScope } = require("./scope");
 const { resolveEndpoints, EndpointError } = require("./cloud");
+const { bannerLine, noTokenLogLine } = require("./funnel");
 const { inputValue, tempDir, stateFile, streamLogFile, captureDir } = require("./runtime");
 
 const dir = tempDir();
@@ -55,6 +56,7 @@ function startStreamer({ session, endpoints, token, exportFile, roots }) {
 
 async function main() {
   console.log("◆ Protet Monitor");
+  console.log(bannerLine());
   let endpoints;
   try {
     endpoints = resolveEndpoints({ gatewayUrl: inputValue("gateway-url"), appUrl: inputValue("app-url") });
@@ -73,8 +75,9 @@ async function main() {
   const token = inputValue("token");
   if (token) console.log(`::add-mask::${token}`);
   if (!token) {
-    writeState({ unverified: "no Protet token was provided" });
+    writeState({ unverified: "no Protet token was provided", noToken: true });
     console.log("::warning::Protet: no token provided — monitoring disabled for this job");
+    console.log(noTokenLogLine());
     return;
   }
 

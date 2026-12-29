@@ -4,6 +4,7 @@ const { TokenProvider } = require("./token");
 const { watchFeed } = require("./verdict-feed");
 const { isFinal } = require("./finding");
 const { isExplanation, renderFlagged, neutralize } = require("./explanation");
+const { footer, MALICIOUS_NOTE, noTokenHelp } = require("./funnel");
 const { resolveVerdict, shouldFail, TEXT } = require("./verdict");
 const { appendJobSummary, readEvent, commentPlan, upsertPullRequestComment } = require("./github");
 const { inputValue, isEnabled, tempDir, stateFile, doneFile } = require("./runtime");
@@ -86,12 +87,14 @@ async function checkSession(state) {
   return { verdict, deliverySummary, explanation };
 }
 
-function summaryMarkdown({ verdict, deliverySummary, explanation, notes = [] }) {
+function summaryMarkdown({ verdict, deliverySummary, explanation, notes = [], noToken = false }) {
   const text = TEXT[verdict.state];
   const reason = verdict.reason ? ` (${neutralize(verdict.reason)})` : "";
   const lines = ["### 🛡️ Protet Monitor", "", `**Verdict:** ${text.badge}${reason}`, "", `**Delivery:** ${deliverySummary}`, ""];
-  if (verdict.state === "malicious") lines.push("**Flagged commands**", "", renderFlagged(explanation), "");
+  if (verdict.state === "malicious") lines.push("**Flagged commands**", "", renderFlagged(explanation), "", MALICIOUS_NOTE, "");
+  if (noToken) lines.push(noTokenHelp("summary"), "");
   for (const note of notes) lines.push(`_${note}_`, "");
+  lines.push("---", "", footer("summary"), "");
   return lines.join("\n");
 }
 
@@ -99,6 +102,7 @@ function commentBody({ verdict, explanation }) {
   const text = TEXT[verdict.state];
   const parts = [text.pr];
   if (verdict.state === "malicious") parts.push("", renderFlagged(explanation));
+  parts.push("", footer("comment"));
   return parts.join("\n");
 }
 
@@ -135,7 +139,9 @@ async function main() {
   }
   if (!state.session) stopTetragon();
   if (state.unsupported) return report({ verdict: resolveVerdict({ unsupported: state.unsupported }), deliverySummary: "not applicable" });
-  if (state.unverified) return report({ verdict: resolveVerdict({ unverified: state.unverified }), deliverySummary: "nothing sent" });
+  if (state.unverified) {
+    return report({ verdict: resolveVerdict({ unverified: state.unverified }), deliverySummary: "nothing sent", noToken: Boolean(state.noToken) });
+  }
   try {
     return report(await checkSession(state));
   } finally {

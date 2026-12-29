@@ -3,8 +3,8 @@ const { requestJSON } = require("./http");
 const { inputValue } = require("./runtime");
 
 const API = "https://api.github.com";
-const COMMENT_MARKER = "<!-- protet-runtime-monitor -->";
-const PR_EVENTS = new Set(["pull_request", "pull_request_target"]);
+const COMMENT_MARKER = "<!-- protet-monitor -->";
+const LEGACY_COMMENT_MARKER = "<!-- protet-runtime-monitor -->";const PR_EVENTS = new Set(["pull_request", "pull_request_target"]);
 const FORK_NOTE = "The pull request comment was skipped: this pull request comes from a fork, and its token cannot write comments.";
 
 function appendJobSummary(markdown) {
@@ -44,7 +44,7 @@ async function upsertPullRequestComment(body, plan) {
   const payload = JSON.stringify({ body: `${COMMENT_MARKER}\n${body}` });
   try {
     const listed = await requestJSON("GET", `${API}/repos/${plan.repo}/issues/${plan.number}/comments?per_page=100`, headers);
-    const existing = (JSON.parse(listed.body) || []).find((c) => (c.body || "").includes(COMMENT_MARKER));
+    const existing = (JSON.parse(listed.body) || []).find((c) => (c.body || "").includes(COMMENT_MARKER) || (c.body || "").includes(LEGACY_COMMENT_MARKER));
     const res = existing
       ? await requestJSON("PATCH", `${API}/repos/${plan.repo}/issues/comments/${existing.id}`, headers, payload)
       : await requestJSON("POST", `${API}/repos/${plan.repo}/issues/${plan.number}/comments`, headers, payload);

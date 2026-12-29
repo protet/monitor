@@ -274,3 +274,18 @@ test("a server rejection reason is neutralized in the summary and the log", asyn
     assert.ok(!p.out.split("\n").some((l) => l.startsWith("::error")));
   } finally { gw.close(); }
 });
+
+test("main prints the product link in its banner, and the signup link when the token is missing", async () => {
+  const rt = tmp();
+  const m = await run(MAIN, { rt, env: { INPUT_TOKEN: "" } });
+  assert.match(m.out, /Protet for GitLab runners: https:\/\/protet\.io\/gitlab\?utm_source=github-action&utm_medium=log/);
+  const state = JSON.parse(fs.readFileSync(path.join(rt, "protet_state.json"), "utf8"));
+  if (state.unverified) {
+    assert.strictEqual(state.noToken, true);
+    assert.match(m.out, /https:\/\/protet\.io\/signup\?utm_source=github-action&utm_medium=log/);
+    const gh = githubFiles(rt);
+    await run(POST, { rt, env: { INPUT_TOKEN: "", ...gh.env } });
+    assert.match(gh.summary(), /To get a verdict, add a Protet token/);
+    assert.match(gh.summary(), /utm_medium=summary/);
+  }
+});

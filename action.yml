@@ -1,5 +1,5 @@
 name: "Protet Monitor"
-description: "CI/CD pipeline security: a Protet verdict for each build (malicious, benign, unverified or unsupported) in the job summary, with the flagged commands."
+description: "CI/CD pipeline security for GitHub Actions: a behavioural verdict for each build in the job summary."
 branding:
   icon: shield
   color: purple
@@ -28,6 +28,6 @@ inputs:
     required: false
     default: ${{ github.token }}
 runs:
-  using: "node20"
+  using: "node24"
   main: "src/main.js"
   post: "src/post.js"

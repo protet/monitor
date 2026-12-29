@@ -1,11 +1,11 @@
 {
   "name": "protet-monitor",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "private": true,
   "license": "Apache-2.0",
   "description": "CI/CD pipeline security for GitHub Actions: a Protet verdict for each build in the job summary.",
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   },
   "scripts": {
     "test": "node --test test/*.test.js",
