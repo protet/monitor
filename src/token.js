@@ -3,13 +3,16 @@ const { postJSON } = require("./http");
 const DEFAULT_EXPIRES_IN_SECONDS = 3600;
 const NOT_A_REFRESH_TOKEN = new Set([400, 401, 404]);
 
+const maskInLog = (value) => console.log(`::add-mask::${value}`);
+
 class TokenProvider {
-  constructor(appUrl, token, { skewMs = 300000, post = postJSON } = {}) {
+  constructor(appUrl, token, { skewMs = 300000, post = postJSON, mask = maskInLog } = {}) {
     this._refreshUrl = `${appUrl.replace(/\/+$/, "")}/v1/ingest/refresh`;
     this._refreshHeaders = { authorization: `Bearer ${token}` };
     this._rawAuthorization = `Bearer ${token}`;
     this._skewMs = skewMs;
     this._post = post;
+    this._mask = mask;
     this._access = null;
     this._expiresAtMs = 0;
     this._usesRawToken = false;
@@ -45,6 +48,7 @@ class TokenProvider {
     if (res.status === 200) {
       const data = JSON.parse(res.body);
       this._access = data.token;
+      if (data.token) this._mask(data.token);
       this._expiresAtMs = Date.now() + (parseInt(data.expires_in, 10) || DEFAULT_EXPIRES_IN_SECONDS) * 1000;
       return;
     }

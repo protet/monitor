@@ -68,8 +68,9 @@ unverified, never benign.
   `ubuntu-24.04` and `ubuntu-latest` runners qualify.
 - Network access to GitHub releases (a one-time download of about 80 MB) and to the Protet endpoint.
 
-On any other runner the verdict is **unsupported**, a warning says why, and your build is not
-affected.
+On a runner that is not Linux x86_64 or has no passwordless `sudo`, the verdict is **unsupported**. If
+Tetragon cannot be set up, for example without access to GitHub releases or without BTF, the verdict is
+**unverified**. Either way a warning says why, and your build is not affected.
 
 ## How it works
 
@@ -103,7 +104,8 @@ variables rather than arguments.
 | Symptom | Cause and fix |
 |---|---|
 | Verdict unsupported, "this runner OS is not supported" or "architecture" | Use a Linux x86_64 runner. |
-| Verdict unsupported, "passwordless sudo", "downloading Tetragon" or "did not become ready" | The runner has no passwordless `sudo`, cannot reach GitHub releases, or lacks BTF kernel support. |
+| Verdict unsupported, "passwordless sudo" | The runner has no passwordless `sudo`. |
+| Verdict unverified, "downloading Tetragon", "checksum", "unpacking Tetragon", "installing", "exited while starting" or "did not become ready" | Tetragon could not be set up: the runner cannot reach GitHub releases, the download was damaged, or the kernel lacks BTF support. Re-run the job; if it keeps happening, check egress to GitHub releases and the kernel. |
 | Verdict unverified, "no Protet token was provided" | The `token` input is empty. Check that the secret exists and is available to the workflow; secrets are not passed to pull requests from forks. |
 | Verdict unverified, "no process events were captured" | Nothing was observed in the build. Make sure the Action step runs before the build steps. |
 | Verdict unverified, "event(s) could not be delivered" | The Protet endpoint was unreachable or refused the events. Check network egress and the token. |

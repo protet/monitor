@@ -75,3 +75,14 @@ test("an unreachable or failing stream is reported as an error, not silence", as
     assert.match(w.error(), /HTTP 500/);
   } finally { server.close(); }
 });
+
+test("every access token from a refresh is masked in the log", async () => {
+  const { server, url } = await fakeServer({ finding: {} });
+  try {
+    const masked = [];
+    const tokens = new TokenProvider(url, "refresh-secret", { mask: (v) => masked.push(v) });
+    await tokens.authorization();
+    await tokens.forceRefresh();
+    assert.deepStrictEqual(masked, ["access-1", "access-2"]);
+  } finally { server.close(); }
+});

@@ -84,3 +84,7 @@ test("a refusal by the service is named in the reason", () => {
   const v = resolveVerdict({ delivered: 0, undelivered: 5, rejection: "invalid_scope", findings: [] });
   assert.match(v.reason, /5 event\(s\) could not be delivered; the service refused them \(invalid_scope\)/);
 });
+
+test("verdict copy names no ecosystem", () => {
+  for (const t of Object.values(TEXT)) assert.doesNotMatch(t.badge + t.pr, /npm/i);
+});

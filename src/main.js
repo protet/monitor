@@ -11,6 +11,11 @@ const dir = tempDir();
 
 const writeState = (state) => fs.writeFileSync(stateFile(dir), JSON.stringify(state));
 
+function markUnverified(reason) {
+  writeState({ unverified: reason });
+  console.log(`::warning title=Protet::${reason}, so this build could not be checked`);
+}
+
 function markUnsupported(reason) {
   writeState({ unsupported: reason });
   console.log(`::warning title=Protet::${reason} — this build is not checked`);
@@ -49,7 +54,7 @@ function startStreamer({ session, endpoints, token, exportFile, roots }) {
 }
 
 async function main() {
-  console.log("◆ Protet Runtime Monitor");
+  console.log("◆ Protet Monitor");
   let endpoints;
   try {
     endpoints = resolveEndpoints({ gatewayUrl: inputValue("gateway-url"), appUrl: inputValue("app-url") });
@@ -66,6 +71,7 @@ async function main() {
     return markUnsupported(e.message);
   }
   const token = inputValue("token");
+  if (token) console.log(`::add-mask::${token}`);
   if (!token) {
     writeState({ unverified: "no Protet token was provided" });
     console.log("::warning::Protet: no token provided — monitoring disabled for this job");
@@ -81,7 +87,8 @@ async function main() {
   } catch (e) {
     if (!(e instanceof tetragon.TetragonError)) throw e;
     tetragon.stop();
-    return markUnsupported(`${e.message} on this runner`);
+    if (e.unsupported) return markUnsupported(`${e.message} on this runner`);
+    return markUnverified(`${e.message} on this runner`);
   }
 
   const session = sessionId();

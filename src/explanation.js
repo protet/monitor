@@ -94,7 +94,10 @@ function renderFlagged(finding) {
   if (!isExplanationAvailable(finding)) return NOT_DETERMINED;
   const raw = flaggedLines(finding);
   if (!raw.length) return NOT_DETERMINED;
-  const shown = raw.slice(0, MAX_LINES).map(safeLine);
+  const shown = raw.slice(0, MAX_LINES).map((line) => {
+    const indent = line.match(/^ */)[0];
+    return indent + safeLine(line.slice(indent.length));
+  });
   if (raw.length > MAX_LINES) shown.push(`... ${raw.length - MAX_LINES} more line(s)`);
   const fence = fenceFor(shown);
   return ["Where the suspicious activity started, and what it ran:", "", fence + "text", ...shown, fence].join("\n");

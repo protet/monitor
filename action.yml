@@ -1,4 +1,4 @@
-name: "Protet Runtime Monitor"
+name: "Protet Monitor"
 description: "CI/CD pipeline security: a Protet verdict for each build (malicious, benign, unverified or unsupported) in the job summary, with the flagged commands."
 branding:
   icon: shield

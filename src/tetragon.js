@@ -18,11 +18,18 @@ const READY_TIMEOUT_MS = 30000;
 const READY_POLL_MS = 250;
 const PROBE_TIMEOUT_MS = 500;
 
-class TetragonError extends Error {}
+class TetragonError extends Error {
+  constructor(message, { unsupported = false } = {}) {
+    super(message);
+    this.unsupported = unsupported;
+  }
+}
+
+const unsupported = (message) => new TetragonError(message, { unsupported: true });
 
 function checkPlatform(platform = process.platform, arch = process.arch) {
-  if (platform !== "linux") throw new TetragonError("this runner OS is not supported (Linux required)");
-  if (arch !== "x64") throw new TetragonError(`this runner architecture (${arch}) is not supported (x86_64 required)`);
+  if (platform !== "linux") throw unsupported("this runner OS is not supported (Linux required)");
+  if (arch !== "x64") throw unsupported(`this runner architecture (${arch}) is not supported (x86_64 required)`);
 }
 
 const sha256File = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -46,18 +53,18 @@ function startArgs({ home = HOME, exportFile }) {
   ];
 }
 
-function run(command, args, what) {
+function run(command, args, what, options = {}) {
   try {
     return execFileSync(command, args, { stdio: ["ignore", "pipe", "pipe"], encoding: "utf8" });
   } catch (_) {
-    throw new TetragonError(`${what} failed`);
+    throw new TetragonError(`${what} failed`, options);
   }
 }
 
-const sudo = (args, what) => run("sudo", ["-n", ...args], what);
+const sudo = (args, what, options) => run("sudo", ["-n", ...args], what, options);
 
 function install({ tmp }) {
-  sudo(["true"], "passwordless sudo (required to run Tetragon)");
+  sudo(["true"], "passwordless sudo (required to run Tetragon)", { unsupported: true });
   const dir = fs.mkdtempSync(path.join(tmp, "tetragon-"));
   const archive = path.join(dir, ARCHIVE);
   run("curl", ["-fsSL", "--retry", "3", "-o", archive, URL], "downloading Tetragon");

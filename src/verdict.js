@@ -10,8 +10,8 @@ const TEXT = {
     pr: "🛡️ **Protet: 🔴 malicious** — suspicious activity detected in this build.",
   },
   benign: {
-    badge: "🟢 **Benign** — no suspicious activity detected in this npm build.",
-    pr: "🛡️ **Protet: 🟢 benign** — nothing suspicious in this npm build.",
+    badge: "🟢 **Benign** — no suspicious activity detected in this build.",
+    pr: "🛡️ **Protet: 🟢 benign** — nothing suspicious in this build.",
   },
   unverified: {
     badge: "⚠️ **Unverified** — Protet could not confirm a verdict for this build. This is not a clean result.",

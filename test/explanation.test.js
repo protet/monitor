@@ -85,3 +85,17 @@ test("long explanations are capped and long lines clipped", () => {
   for (const l of md.split("\n")) assert.ok(l.length <= 310);
   assert.ok(safeLine("y".repeat(1000)).endsWith("..."));
 });
+
+test("the rendered block keeps the per-process indentation", () => {
+  const md = renderFlagged(explanationFinding("s"));
+  const lines = md.split("\n");
+  const origin = lines.find((l) => l.includes("$ node scripts/postinstall.js"));
+  const child = lines.find((l) => l.includes("$ sh -c env"));
+  const grandchild = lines.find((l) => l.includes("$ echo"));
+  const connect = lines.find((l) => l.includes("-> connect sink.example"));
+  const indent = (l) => l.match(/^ */)[0].length;
+  assert.strictEqual(indent(origin), 0);
+  assert.strictEqual(indent(connect), 2);
+  assert.strictEqual(indent(child), 2);
+  assert.strictEqual(indent(grandchild), 4);
+});

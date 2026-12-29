@@ -7,6 +7,7 @@ const path = require("node:path");
 const { startFakeGateway, podFinding } = require("./helpers/fake-gateway");
 const { explanationFinding } = require("./helpers/explanation");
 const { resolveEndpoints } = require("../src/cloud");
+const { fakeBin } = require("./helpers/fakebin");
 
 const POST = path.join(__dirname, "..", "src", "post.js");
 const MAIN = path.join(__dirname, "..", "src", "main.js");
@@ -200,3 +201,76 @@ async function fetchEnd(gw, session) {
     pid: 0, ts: now, collected_at: now, format: "tetragon/v1", scope: { subtree: "r" }, lifecycle: "explicit",
   }] }));
 }
+
+test("main: no passwordless sudo is unsupported; a failed Tetragon download is unverified", async () => {
+  if (process.platform !== "linux" || process.arch !== "x64") return;
+  const noSudo = tmp();
+  await run(MAIN, { rt: noSudo, env: { INPUT_TOKEN: "t-1", PATH: fakeBin({ sudo: "exit 1" }).PATH } });
+  const a = JSON.parse(fs.readFileSync(path.join(noSudo, "protet_state.json"), "utf8"));
+  assert.match(a.unsupported || "", /passwordless sudo/);
+  const noDownload = tmp();
+  const m = await run(MAIN, { rt: noDownload, env: { INPUT_TOKEN: "t-1", PATH: fakeBin({ sudo: "exit 0", curl: "exit 22" }).PATH } });
+  const b = JSON.parse(fs.readFileSync(path.join(noDownload, "protet_state.json"), "utf8"));
+  assert.strictEqual(b.unsupported, undefined);
+  assert.match(b.unverified, /downloading Tetragon failed on this runner/);
+  assert.match(m.out, /could not be checked/);
+  const p = await run(POST, { rt: noDownload, env: { INPUT_TOKEN: "t-1" } });
+  assert.match(p.out, /Unverified/);
+});
+
+test("main masks the token right after reading it, and prints it nowhere else", async () => {
+  if (process.platform !== "linux" || process.arch !== "x64") return;
+  const token = "pt_refresh_9f8e7d6c5b4a";
+  const m = await run(MAIN, { rt: tmp(), env: { INPUT_TOKEN: token, PATH: fakeBin({ sudo: "exit 0", curl: "exit 22" }).PATH } });
+  const lines = m.out.split("\n").filter((l) => l.includes(token));
+  assert.deepStrictEqual(lines, [`::add-mask::${token}`]);
+  assert.ok(m.out.indexOf("::add-mask::") < m.out.indexOf("starting Tetragon"));
+});
+
+test("the post step stops Tetragon on every path", async () => {
+  for (const state of [null, { unverified: "no Protet token was provided" }, { unsupported: "x" }]) {
+    const rt = tmp();
+    if (state) writeJson(rt, "protet_state.json", state);
+    const bin = fakeBin({ sudo: "exit 0" });
+    await run(POST, { rt, env: { INPUT_TOKEN: "", PATH: bin.PATH } });
+    assert.strictEqual(bin.calls().match(/pkill -TERM/g).length, 1, `stopped once for ${JSON.stringify(state)}`);
+  }
+  const gw = await startFakeGateway({ finding: (s) => podFinding(s, "benign") });
+  try {
+    await fetchEnd(gw, "s-1");
+    const bin = fakeBin({ sudo: "exit 0" });
+    const p = await postAgainst(gw, { done: { delivered: 3, undelivered: 0 }, env: { PATH: bin.PATH } });
+    assert.match(p.out, /Benign/);
+    assert.strictEqual(bin.calls().match(/pkill -TERM/g).length, 1);
+  } finally { gw.close(); }
+});
+
+test("the post step masks the access token and never prints either token", async () => {
+  const gw = await startFakeGateway({ finding: (s) => podFinding(s, "benign") });
+  try {
+    await fetchEnd(gw, "s-1");
+    const p = await postAgainst(gw, { done: { delivered: 3, undelivered: 0 } });
+    const lines = p.out.split("\n");
+    assert.ok(lines.includes("::add-mask::access-1"));
+    assert.deepStrictEqual(lines.filter((l) => l.includes("access-1")), ["::add-mask::access-1"]);
+    assert.ok(!(p.out + p.summary).includes("refresh-secret"));
+  } finally { gw.close(); }
+});
+
+test("a server rejection reason is neutralized in the summary and the log", async () => {
+  const gw = await startFakeGateway();
+  try {
+    const p = await postAgainst(gw, {
+      done: { delivered: 5, undelivered: 3, rejection: "bad\n::error::pwned @octocat ##[group]x" },
+      waitMs: "300",
+    });
+    assert.match(p.summary, /Unverified/);
+    assert.match(p.summary, /could not be delivered/);
+    for (const text of [p.summary, p.out]) {
+      assert.ok(!text.includes("::error::pwned"), "no workflow command");
+      assert.ok(!/@octocat/.test(text), "no live mention");
+      assert.ok(!text.includes("##[group]"));
+    }
+    assert.ok(!p.out.split("\n").some((l) => l.startsWith("::error")));
+  } finally { gw.close(); }
+});

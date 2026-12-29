@@ -3,7 +3,7 @@ const tetragon = require("./tetragon");
 const { TokenProvider } = require("./token");
 const { watchFeed } = require("./verdict-feed");
 const { isFinal } = require("./finding");
-const { isExplanation, renderFlagged } = require("./explanation");
+const { isExplanation, renderFlagged, neutralize } = require("./explanation");
 const { resolveVerdict, shouldFail, TEXT } = require("./verdict");
 const { appendJobSummary, readEvent, commentPlan, upsertPullRequestComment } = require("./github");
 const { inputValue, isEnabled, tempDir, stateFile, doneFile } = require("./runtime");
@@ -15,6 +15,15 @@ const EXPLANATION_WAIT_MS = parseInt(process.env.PROTET_EXPLANATION_WAIT_MS || "
 const POLL_MS = 500;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+let tetragonStopped = false;
+function stopTetragon() {
+  if (tetragonStopped) return;
+  tetragonStopped = true;
+  try {
+    tetragon.stop();
+  } catch (_) {}
+}
 
 function readState() {
   try {
@@ -52,7 +61,7 @@ async function checkSession(state) {
     if (state.pid) process.kill(state.pid, "SIGTERM");
   } catch (_) {}
   const delivery = await readDelivery(Date.now() + DONE_WAIT_MS);
-  tetragon.stop();
+  stopTetragon();
   if (!delivery) {
     watch.close();
     return {
@@ -79,8 +88,8 @@ async function checkSession(state) {
 
 function summaryMarkdown({ verdict, deliverySummary, explanation, notes = [] }) {
   const text = TEXT[verdict.state];
-  const reason = verdict.reason ? ` (${verdict.reason})` : "";
-  const lines = ["### 🛡️ Protet Runtime Monitor", "", `**Verdict:** ${text.badge}${reason}`, "", `**Delivery:** ${deliverySummary}`, ""];
+  const reason = verdict.reason ? ` (${neutralize(verdict.reason)})` : "";
+  const lines = ["### 🛡️ Protet Monitor", "", `**Verdict:** ${text.badge}${reason}`, "", `**Delivery:** ${deliverySummary}`, ""];
   if (verdict.state === "malicious") lines.push("**Flagged commands**", "", renderFlagged(explanation), "");
   for (const note of notes) lines.push(`_${note}_`, "");
   return lines.join("\n");
@@ -105,7 +114,7 @@ async function report(result) {
   }
   appendJobSummary(summaryMarkdown({ ...result, notes }));
 
-  const reason = verdict.reason ? ` (${verdict.reason})` : "";
+  const reason = verdict.reason ? ` (${neutralize(verdict.reason)})` : "";
   console.log("\n" + "═".repeat(58));
   console.log(TEXT[verdict.state].badge.replace(/\*\*/g, "") + reason);
   console.log(`  ${deliverySummary}`);
@@ -120,19 +129,23 @@ async function report(result) {
 async function main() {
   const state = readState();
   if (!state) {
+    stopTetragon();
     console.log("::warning::Protet: no session state, monitoring did not start");
     return report({ verdict: resolveVerdict({ unverified: "monitoring did not start" }), deliverySummary: "nothing sent" });
   }
+  if (!state.session) stopTetragon();
   if (state.unsupported) return report({ verdict: resolveVerdict({ unsupported: state.unsupported }), deliverySummary: "not applicable" });
   if (state.unverified) return report({ verdict: resolveVerdict({ unverified: state.unverified }), deliverySummary: "nothing sent" });
-  return report(await checkSession(state));
+  try {
+    return report(await checkSession(state));
+  } finally {
+    stopTetragon();
+  }
 }
 
 async function onError(e) {
   console.log("::warning::Protet post step error: " + ((e && e.message) || e));
-  try {
-    tetragon.stop();
-  } catch (_) {}
+  stopTetragon();
   try {
     await report({ verdict: resolveVerdict({ unverified: "the monitor hit an internal error" }), deliverySummary: "unknown" });
   } catch (_) {
