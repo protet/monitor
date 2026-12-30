@@ -2,9 +2,16 @@
 
 A security monitor for GitHub Actions jobs. It detects malware, malicious npm packages, poisoned actions and supply chain attacks while the job runs, from what the job actually does, including network egress, and gives each monitored job a verdict in the job summary: **malicious**, **benign**, **unverified** or **unsupported**, with the flagged commands when a job is malicious. Add one step to a job; your build steps run unchanged.
 
-Looking for something like Harden-Runner? Protet Monitor watches each job and reports a verdict in the job summary. It detects; it does not block network traffic.
+Looking for something like Harden-Runner? [Harden-Runner or Protet Monitor?](https://protet.io/compare/harden-runner?utm_source=github-action&utm_medium=readme) Protet Monitor watches each job and reports a verdict in the job summary. It detects; it does not block network traffic.
 
 > **Preview.** Built and tested on GitHub-hosted Ubuntu runners with npm builds.
+
+## Learn more
+
+- [Install the Action](https://protet.io/docs/install/github-action?utm_source=github-action&utm_medium=readme): token, workflow step, inputs and verdicts.
+- [Quickstart](https://protet.io/docs/getting-started?utm_source=github-action&utm_medium=readme): account, token and the three ways to use Protet.
+- [Catch a malicious npm build in GitHub Actions](https://protet.io/research/detect-malicious-npm-build-github-actions?utm_source=github-action&utm_medium=readme): walkthrough with the demo runs.
+- [Compliance mapping](https://protet.io/compliance?utm_source=github-action&utm_medium=readme): where build-job monitoring fits DORA, FINMA, NIS2 and the OWASP CI/CD risks.
 
 ## The Action and the full product
 
