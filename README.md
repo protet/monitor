@@ -57,7 +57,7 @@ The verdict is written at the end of the job, by the Action's post step. The ste
 |---|---|---|---|
 | `token` | yes | | Protet token. The same token sends events and reads the verdict back. |
 | `fail-on-malicious` | no | `false` | Fail the job when the verdict is malicious. |
-| `comment` | no | `false` | Post the verdict as a pull request comment, updated in place by later runs. Needs `pull-requests: write`. Skipped, with a note in the job summary, for pull requests from forks. |
+| `comment` | no | `false` | Post the verdict as a pull request comment, updated in place by later runs. Needs `pull-requests: write`. Skipped, with a note in the job summary, for pull requests from forks. In a public repository the comment carries only the verdict and a link to the run, never the flagged commands; they stay in the job summary. |
 | `github-token` | no | `github.token` | Used to post the pull request comment. |
 | `gateway-url` | no | | Ingest and verdict endpoint of a self-hosted Protet. |
 | `app-url` | no | origin of `gateway-url` | Control-plane endpoint, used only to refresh access tokens. When only `gateway-url` is set, this defaults to its origin, so the token is never sent to protet.io. |
@@ -69,7 +69,7 @@ The Action declares no step outputs.
 - The job summary: the verdict, how many events were delivered and, for a malicious verdict, the
   flagged commands. Values that look like secrets are redacted.
 - The log of the post step.
-- A pull request comment, when `comment: true`.
+- A pull request comment, when `comment: true`: the verdict and, in a private repository, the flagged commands (secrets redacted by pattern, as before). In a public repository, or whenever the repository's visibility cannot be read from the GitHub API (`GET /repos/{repo}` with `github-token`), only the verdict and a link to the run. The visibility comes from the API, never from the event file, which the job can rewrite.
 - The job status, when `fail-on-malicious: true` and the verdict is malicious.
 
 | Verdict | Meaning |

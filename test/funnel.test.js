@@ -49,10 +49,39 @@ test("the no-token summary says how to get a token, with the signup link", () =>
 
 test("the pull request comment carries the same footer, tagged as a comment", () => {
   for (const verdict of Object.values(verdicts)) {
-    const body = commentBody({ verdict, explanation: explanationFinding("s") });
+    const body = commentBody({ verdict, explanation: explanationFinding("s") }, { showCommands: true });
     assert.ok(body.trimEnd().endsWith(footer("comment")));
     assert.ok(body.includes(COMMENT_LINK));
     assert.ok(!body.includes("utm_medium=summary"));
+  }
+});
+
+const RUN = "https://github.com/acme/app/actions/runs/123";
+
+test("a public repository comment carries the verdict and a link, never the commands", () => {
+  const body = commentBody({ verdict: verdicts.malicious, explanation: explanationFinding("s") }, { showCommands: false, runUrl: RUN });
+  assert.ok(body.includes("malicious"));
+  assert.ok(body.includes(`[workflow run](${RUN})`));
+  assert.ok(body.trimEnd().endsWith(footer("comment")));
+  for (const leaked of ["postinstall", "sink.example", "curl", "```", "$ ", "203.0.113.7", "Where the suspicious activity"]) assert.ok(!body.includes(leaked), leaked);
+});
+
+test("a comment without an explicit show-commands choice is the public one", () => {
+  const body = commentBody({ verdict: verdicts.malicious, explanation: explanationFinding("s") });
+  assert.ok(!body.includes("postinstall"));
+  assert.ok(body.includes("workflow run"));
+});
+
+test("a private repository comment keeps the flagged commands", () => {
+  const body = commentBody({ verdict: verdicts.malicious, explanation: explanationFinding("s") }, { showCommands: true, runUrl: RUN });
+  assert.ok(body.includes("node scripts/postinstall.js"));
+  assert.ok(!body.includes("[workflow run]"));
+});
+
+test("non-malicious verdicts read the same in a public comment", () => {
+  for (const verdict of [verdicts.benign, verdicts.unverified, verdicts.unsupported]) {
+    const text = commentBody({ verdict, explanation: null }, { showCommands: true });
+    assert.strictEqual(commentBody({ verdict, explanation: null }, { showCommands: false, runUrl: RUN }), text);
   }
 });
 

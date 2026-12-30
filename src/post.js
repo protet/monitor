@@ -6,7 +6,7 @@ const { isFinal } = require("./finding");
 const { isExplanation, renderFlagged, neutralize } = require("./explanation");
 const { footer, MALICIOUS_NOTE, noTokenHelp } = require("./funnel");
 const { resolveVerdict, shouldFail, TEXT } = require("./verdict");
-const { appendJobSummary, readEvent, commentPlan, upsertPullRequestComment } = require("./github");
+const { appendJobSummary, readEvent, commentPlan, upsertPullRequestComment, repositoryIsPrivate } = require("./github");
 const { inputValue, isEnabled, tempDir, stateFile, doneFile } = require("./runtime");
 
 const dir = tempDir();
@@ -98,10 +98,13 @@ function summaryMarkdown({ verdict, deliverySummary, explanation, notes = [], no
   return lines.join("\n");
 }
 
-function commentBody({ verdict, explanation }) {
+function commentBody({ verdict, explanation }, { showCommands = false, runUrl = "" } = {}) {
   const text = TEXT[verdict.state];
   const parts = [text.pr];
-  if (verdict.state === "malicious") parts.push("", renderFlagged(explanation));
+  if (verdict.state === "malicious") {
+    if (showCommands) parts.push("", renderFlagged(explanation));
+    else parts.push("", runUrl ? `The flagged commands are in the [workflow run](${runUrl}).` : "The flagged commands are in the workflow run.");
+  }
   parts.push("", footer("comment"));
   return parts.join("\n");
 }
@@ -112,7 +115,8 @@ async function report(result) {
   if (isEnabled("comment")) {
     const plan = commentPlan(readEvent());
     if (plan.note) notes.push(plan.note);
-    if (plan.post && !(await upsertPullRequestComment(commentBody(result), plan))) {
+    const showCommands = plan.post && (await repositoryIsPrivate(inputValue("github-token"), process.env.GITHUB_REPOSITORY));
+    if (plan.post && !(await upsertPullRequestComment(commentBody(result, { showCommands, runUrl: plan.runUrl }), plan))) {
       notes.push("The pull request comment could not be posted. The comment needs pull-requests: write.");
     }
   }

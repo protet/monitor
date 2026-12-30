@@ -20,7 +20,7 @@ inputs:
     required: false
     default: "false"
   comment:
-    description: "Post the verdict as a pull request comment, updated in place by later runs. Needs permissions pull-requests: write. Skipped, with a note in the job summary, for pull requests from forks."
+    description: "Post the verdict as a pull request comment, updated in place by later runs. Needs permissions pull-requests: write. Skipped, with a note in the job summary, for pull requests from forks. In a public repository the comment has only the verdict and a link to the run."
     required: false
     default: "false"
   github-token:

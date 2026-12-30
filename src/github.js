@@ -23,13 +23,34 @@ function readEvent(env = process.env) {
   }
 }
 
+async function repositoryIsPrivate(token, repo, request = requestJSON) {
+  if (!token || !/^[A-Za-z0-9][\w.-]*\/(?!\.\.?$)[\w.-]+$/.test(repo || "")) return false;
+  const headers = {
+    authorization: `Bearer ${token}`,
+    "user-agent": "protet-monitor",
+    accept: "application/vnd.github+json",
+  };
+  try {
+    const res = await request("GET", `${API}/repos/${repo}`, headers);
+    return res.status === 200 && JSON.parse(res.body).private === true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function runUrl(env = process.env) {
+  const server = (env.GITHUB_SERVER_URL || "https://github.com").replace(/\/+$/, "");
+  if (!env.GITHUB_REPOSITORY || !/^\d+$/.test(env.GITHUB_RUN_ID || "")) return "";
+  return `${server}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}`;
+}
+
 function commentPlan(event, env = process.env) {
   if (!PR_EVENTS.has(env.GITHUB_EVENT_NAME) || !event || !event.pull_request) return { post: false, note: "" };
   const pr = event.pull_request;
   const base = (pr.base && pr.base.repo && pr.base.repo.full_name) || env.GITHUB_REPOSITORY || "";
   const head = pr.head && pr.head.repo ? pr.head.repo.full_name : "";
   if (!head || head !== base || (pr.head.repo && pr.head.repo.fork)) return { post: false, note: FORK_NOTE };
-  return { post: true, number: pr.number, repo: base, note: "" };
+  return { post: true, number: pr.number, repo: base, note: "", runUrl: runUrl(env) };
 }
 
 async function upsertPullRequestComment(body, plan) {
@@ -54,4 +75,4 @@ async function upsertPullRequestComment(body, plan) {
   }
 }
 
-module.exports = { appendJobSummary, readEvent, commentPlan, upsertPullRequestComment, FORK_NOTE, COMMENT_MARKER };
+module.exports = { appendJobSummary, readEvent, commentPlan, upsertPullRequestComment, repositoryIsPrivate, runUrl, FORK_NOTE, COMMENT_MARKER };
