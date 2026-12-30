@@ -1,9 +1,8 @@
 # Protet Monitor
 
-CI/CD pipeline security for GitHub Actions. Add one step to a job, and Protet reports a verdict for
-that build in the job summary: **malicious**, **benign**, **unverified** or **unsupported**. For a
-malicious verdict, the summary also lists the flagged commands: where the suspicious activity
-started and what it ran. Your build steps run unchanged.
+A security monitor for GitHub Actions jobs. It detects malware, malicious npm packages, poisoned actions and supply chain attacks while the job runs, from what the job actually does, including network egress, and gives each monitored job a verdict in the job summary: **malicious**, **benign**, **unverified** or **unsupported**, with the flagged commands when a job is malicious. Add one step to a job; your build steps run unchanged.
+
+Looking for something like Harden-Runner? Protet Monitor watches each job and reports a verdict in the job summary. It detects; it does not block network traffic.
 
 > **Preview.** Built and tested on GitHub-hosted Ubuntu runners with npm builds.
 

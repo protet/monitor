@@ -1,5 +1,5 @@
 name: "Protet Monitor"
-description: "CI/CD pipeline security for GitHub Actions: a behavioural verdict for each build in the job summary."
+description: "Harden-Runner alternative for runtime security: detects malware, malicious npm packages and supply chain attacks in CI jobs."
 branding:
   icon: shield
   color: purple
